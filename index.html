@@ -1,0 +1,70 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aria, Aura Skincare support</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f8f6;--card:#fff;--ink:#12302b;--line:#cfe0da;--accent:#0d7a66}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1d1a;--card:#172925;--ink:#e6f2ee;--line:#2c453f;--accent:#4cc9ae}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:24px;display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+button,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--accent);border-radius:8px;padding:6px 12px}
+label{display:block;margin-top:12px}select,textarea,input[type=range]{width:100%;box-sizing:border-box}
+#status{font-size:2rem;color:var(--accent)}#log{max-height:360px;overflow:auto}small{opacity:.75}
+</style>
+<main>
+<section><h1>Aria</h1><div id="status">Ready</div>
+<button id="start">Start call</button> <button id="end" disabled>End call</button>
+<p id="error" role="alert"></p><div id="log"></div></section>
+<section><h2>Voice control panel</h2>
+<label>Speed <span id="sv"></span><input id="speed" type="range" min="0.7" max="1.3" step="0.1"></label>
+<label>Tone<select id="tone"><option>Friendly<option>Formal<option>Empathetic</select></label>
+<label>Voice<select id="voice"><option value="simran">Simran<option value="priya">Priya<option value="shreya">Shreya</select></label>
+<button id="preview">Preview voice</button>
+<label>Language <small>Applies from next call</small><select id="language"><option value="auto">Auto-detect<option value="english">English<option value="hindi">Hindi<option value="hinglish">Hinglish</select></label>
+<label>Reply length<select id="length"><option>Short<option>Detailed</select></label>
+<label>Custom instructions<textarea id="custom" rows="3" maxlength="500"></textarea></label>
+<button id="reset">Reset to default</button>
+<h3>Test orders</h3><small>101: 4321 (out for delivery). 102: 8890 (delivered 14 days ago). 103: 1177 (processing). 104: 5602 (delivered 3 days ago). 105: 7345 (shipped). 106: 2468 (delivered yesterday).</small></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.7/dist/livekit-client.umd.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), L=window.LivekitClient;
+const DEFAULTS={speed:"1",tone:"Friendly",voice:"simran",language:"auto",length:"Short",custom:""};
+let room, lines={};
+const settings=()=>Object.fromEntries(Object.keys(DEFAULTS).map(k=>[k,$(k).value]));
+function load(s){for(const k in DEFAULTS)$(k).value=s[k]??DEFAULTS[k];$("sv").textContent=$("speed").value+"x"}
+function changed(){$("sv").textContent=$("speed").value+"x";localStorage.setItem("aria",JSON.stringify(settings()));
+  room?.localParticipant.setAttributes(settings()).catch(e=>$("error").textContent="Setting not applied: "+e.message)}
+load(JSON.parse(localStorage.getItem("aria")||"{}"));
+for(const k in DEFAULTS)$(k).onchange=changed;
+$("reset").onclick=()=>{load(DEFAULTS);changed()};
+$("preview").onclick=()=>new Audio("/api/preview/"+$("voice").value).play().catch(()=>$("error").textContent="Preview failed. Check the server.");
+function ended(){room=null;$("status").textContent="Call ended";$("start").disabled=false;$("end").disabled=true}
+$("end").onclick=()=>room?.disconnect();
+$("start").onclick=async()=>{
+  $("start").disabled=true;$("error").textContent="";$("log").textContent="";lines={};$("status").textContent="Connecting";
+  try{
+    const r=await fetch("/api/token?s="+encodeURIComponent(JSON.stringify(settings())));if(!r.ok)throw new Error("Server could not start a call");
+    const {url,token}=await r.json();
+    const call=room=new L.Room();
+    call.on(L.RoomEvent.TrackSubscribed,t=>document.body.append(t.attach()))
+      .on(L.RoomEvent.TrackUnsubscribed,t=>t.detach().forEach(e=>e.remove()))
+      .on(L.RoomEvent.Disconnected,ended)
+      .on(L.RoomEvent.ParticipantAttributesChanged,(a,p)=>{const s=p.attributes["lk.agent.state"];
+        if(s)$("status").textContent=s[0].toUpperCase()+s.slice(1)});
+    call.registerTextStreamHandler("lk.transcription",async(reader,who)=>{
+      const id=reader.info.attributes["lk.segment_id"]||reader.info.id;
+      if(!lines[id]){lines[id]=document.createElement("p");$("log").append(lines[id])}
+      const name=who.identity===call.localParticipant.identity?"You":"Aria", time=new Date().toLocaleTimeString();
+      let text="";
+      for await(const chunk of reader){text+=chunk;lines[id].textContent=`${time}  ${name}: ${text}`;$("log").scrollTop=1e9}
+    });
+    await call.connect(url,token);
+    await call.localParticipant.setAttributes(settings());
+    await call.startAudio();
+    await call.localParticipant.setMicrophoneEnabled(true);
+    $("end").disabled=false;
+    setTimeout(()=>{if(room===call&&call.remoteParticipants.size===0)$("error").textContent="Aria has not joined. Check that the agent is running."},8000);
+  }catch(e){$("error").textContent=e.name==="NotAllowedError"?"Microphone blocked. Allow it in the browser and try again.":"Could not start: "+e.message;
+    await room?.disconnect();ended()}
+};
+</script>

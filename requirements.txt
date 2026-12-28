@@ -1,2 +1,5 @@
 livekit-agents[sarvam]>=1.9.0,<2
 python-dotenv
+fastapi
+uvicorn
+httpx
