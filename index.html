@@ -1,31 +1,54 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Aria, Aura Skincare support</title>
 <style>
-:root{color-scheme:light dark;--bg:#f3f8f6;--card:#fff;--ink:#12302b;--line:#cfe0da;--accent:#0d7a66}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1d1a;--card:#172925;--ink:#e6f2ee;--line:#2c453f;--accent:#4cc9ae}}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-main{max-width:960px;margin:auto;padding:24px;display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
-section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
-button,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--accent);border-radius:8px;padding:6px 12px}
-label{display:block;margin-top:12px}select,textarea,input[type=range]{width:100%;box-sizing:border-box}
-#status{font-size:2rem;color:var(--accent)}#log{max-height:360px;overflow:auto}small{opacity:.75}
+:root{color-scheme:light dark;--bg:#f4f6f5;--card:#fff;--ink:#16211f;--mute:#65736f;--line:#e1e7e5;--accent:#0f766e;--soft:#e7f3f1;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1413;--card:#161e1d;--ink:#e8efed;--mute:#93a39f;--line:#263230;--accent:#3fc1ac;--soft:#1d312e;--on:#06201c}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "Segoe UI",system-ui,sans-serif}
+header{background:var(--card);border-bottom:1px solid var(--line)}header div{max-width:1200px;margin:auto;padding:14px 24px;font-size:16px;font-weight:600}header span{color:var(--mute);font-weight:400}
+main{max-width:1200px;margin:auto;padding:24px;display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;align-items:start}
+.col{display:grid;gap:20px;min-width:0}section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+h2{font-size:15px;margin:0 0 12px}
+.bar{display:flex;align-items:center;gap:10px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--line)}#status{font-size:18px;font-weight:600;margin-right:auto}
+body[data-state=Listening] .dot{background:#22c55e}body[data-state=Thinking] .dot{background:#f59e0b}body[data-state=Speaking] .dot{background:var(--accent);box-shadow:0 0 0 5px var(--soft)}
+button,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px}
+button{cursor:pointer}button:hover{border-color:var(--accent)}button:disabled{opacity:.4;cursor:default}#start{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+#log{height:420px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding-top:16px}
+#log:empty::before{content:"Press Start call and speak to Aria.";color:var(--mute);margin:auto}
+.msg{margin:0;max-width:78%;align-self:flex-start;background:var(--soft);padding:10px 14px;border-radius:14px}.msg.you{align-self:flex-end;background:var(--bg);border:1px solid var(--line)}
+#log small{color:var(--mute)}#error{color:#dc2626;margin:0}#error:not(:empty){margin-top:12px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}label{display:grid;gap:4px;color:var(--mute);min-width:0;align-content:start}.full{grid-column:1/-1}
+select,textarea,input[type=range]{width:100%;color:var(--ink);accent-color:var(--accent)}textarea{resize:vertical}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:12px}td{padding:6px 4px;border-bottom:1px solid var(--line)}
+#history{display:grid;gap:8px}#history button{text-align:left}
+pre{white-space:pre-wrap;margin:0;font:13px/1.6 Consolas,monospace}#detail:not(:empty){margin-top:12px;padding:14px;background:var(--bg);border-radius:10px;max-height:360px;overflow:auto}
+#handoffbox{border-color:#f59e0b}
+@media(max-width:860px){main{grid-template-columns:1fr;padding:12px}}
 </style>
+<header><div>Aura Skincare <span>· Support desk</span></div></header>
 <main>
-<section><h1>Aria</h1><div id="status">Ready</div>
-<button id="start">Start call</button> <button id="end" disabled>End call</button>
+<div class="col">
+<section><div class="bar"><i class="dot"></i><div id="status">Ready</div><button id="start">Start call</button><button id="end" disabled>End call</button></div>
 <p id="error" role="alert"></p><div id="log"></div></section>
-<section><h2>Voice control panel</h2>
-<label>Speed <span id="sv"></span><input id="speed" type="range" min="0.7" max="1.3" step="0.1"></label>
+<section id="handoffbox" hidden><h2>Handed off to a human</h2><pre id="handoff"></pre></section>
+<section><h2>Call history</h2><div id="history">No calls yet</div><pre id="detail"></pre></section>
+</div>
+<div class="col">
+<section><h2>Voice control panel</h2><div class="fields">
+<label class="full"><span>Speed <b id="sv"></b></span><input id="speed" type="range" min="0.7" max="1.3" step="0.1"></label>
 <label>Tone<select id="tone"><option>Friendly<option>Formal<option>Empathetic</select></label>
-<label>Voice<select id="voice"><option value="simran">Simran<option value="priya">Priya<option value="shreya">Shreya</select></label>
-<button id="preview">Preview voice</button>
-<label>Language <small>Applies from next call</small><select id="language"><option value="auto">Auto-detect<option value="english">English<option value="hindi">Hindi<option value="hinglish">Hinglish</select></label>
 <label>Reply length<select id="length"><option>Short<option>Detailed</select></label>
-<label>Custom instructions<textarea id="custom" rows="3" maxlength="500"></textarea></label>
-<button id="reset">Reset to default</button>
-<h3>Test orders</h3><small>101: 4321 (out for delivery). 102: 8890 (delivered 14 days ago). 103: 1177 (processing). 104: 5602 (delivered 3 days ago). 105: 7345 (shipped). 106: 2468 (delivered yesterday).</small></section>
+<label>Voice<select id="voice"><option value="simran">Simran<option value="priya">Priya<option value="shreya">Shreya</select></label>
+<label>Language (next call)<select id="language"><option value="auto">Auto-detect<option value="english">English<option value="hindi">Hindi<option value="hinglish">Hinglish</select></label>
+<label class="full">Custom instructions<textarea id="custom" rows="3" maxlength="500" placeholder="e.g. 10% off orders above ₹999"></textarea></label>
+<button id="preview">Preview voice</button><button id="reset">Reset to default</button>
+</div></section>
+<section><h2>Test orders</h2><table id="orders"></table><button id="demo">Reset demo data</button></section>
+</div>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.7/dist/livekit-client.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.7/dist/livekit-client.umd.min.js">new MutationObserver(()=>document.body.dataset.state=$("status").textContent).observe($("status"),{childList:true});
+</script>
 <script>
 const $=id=>document.getElementById(id), L=window.LivekitClient;
 const DEFAULTS={speed:"1",tone:"Friendly",voice:"simran",language:"auto",length:"Short",custom:""};
@@ -38,10 +61,22 @@ load(JSON.parse(localStorage.getItem("aria")||"{}"));
 for(const k in DEFAULTS)$(k).onchange=changed;
 $("reset").onclick=()=>{load(DEFAULTS);changed()};
 $("preview").onclick=()=>new Audio("/api/preview/"+$("voice").value).play().catch(()=>$("error").textContent="Preview failed. Check the server.");
-function ended(){room=null;$("status").textContent="Call ended";$("start").disabled=false;$("end").disabled=true}
+async function refresh(){
+  try{
+    const orders=await(await fetch("/api/orders")).json(), calls=await(await fetch("/api/calls")).json();
+    $("orders").replaceChildren(...orders.map(o=>{const tr=document.createElement("tr");for(const v of [o.id,o.phone,o.name,o.status])tr.insertCell().textContent=v;return tr}));
+    if(calls.length)$("history").replaceChildren(...calls.map(c=>Object.assign(document.createElement("button"),
+      {textContent:`${c.call_id} · ${c.customer_intent} · ${c.resolution_status}`,onclick:()=>show(c)})));
+  }catch(e){$("error").textContent="Could not load data. Check the server."}
+}
+function show(c){const {transcript,handoff,...record}=c;
+  $("detail").textContent=JSON.stringify(record,null,2)+"\n\n"+transcript.map(m=>`${new Date(m.time*1000).toLocaleTimeString()}  ${m.who}: ${m.text}`+(m.response_seconds?` (${m.response_seconds.toFixed(1)} s)`:"")).join("\n")}
+$("demo").onclick=async()=>{await fetch("/api/reset",{method:"POST"});refresh()};
+refresh();
+function ended(){setTimeout(refresh,1500);setTimeout(refresh,9000);room=null;$("status").textContent="Call ended";$("start").disabled=false;$("end").disabled=true}
 $("end").onclick=()=>room?.disconnect();
 $("start").onclick=async()=>{
-  $("start").disabled=true;$("error").textContent="";$("log").textContent="";lines={};$("status").textContent="Connecting";
+  $("start").disabled=true;$("error").textContent="";$("log").textContent="";lines={};$("handoffbox").hidden=true;$("status").textContent="Connecting";
   try{
     const r=await fetch("/api/token?s="+encodeURIComponent(JSON.stringify(settings())));if(!r.ok)throw new Error("Server could not start a call");
     const {url,token}=await r.json();
@@ -50,10 +85,14 @@ $("start").onclick=async()=>{
       .on(L.RoomEvent.TrackUnsubscribed,t=>t.detach().forEach(e=>e.remove()))
       .on(L.RoomEvent.Disconnected,ended)
       .on(L.RoomEvent.ParticipantAttributesChanged,(a,p)=>{const s=p.attributes["lk.agent.state"];
-        if(s)$("status").textContent=s[0].toUpperCase()+s.slice(1)});
+        if(s)$("status").textContent=s[0].toUpperCase()+s.slice(1);
+        if(a.latency){$("log").append(Object.assign(document.createElement("small"),{textContent:`Reply time ${a.latency.split("|")[0]} s`}));$("log").scrollTop=1e9}
+        if(a.error)$("error").textContent=a.error;
+        if(a.handoff){const h=JSON.parse(a.handoff);$("handoffbox").hidden=false;$("handoff").textContent=Object.entries(h).map(([k,v])=>`${k}: ${v}`).join("\n")}
+        if(s==="listening")refresh()});
     call.registerTextStreamHandler("lk.transcription",async(reader,who)=>{
       const id=reader.info.attributes["lk.segment_id"]||reader.info.id;
-      if(!lines[id]){lines[id]=document.createElement("p");$("log").append(lines[id])}
+      if(!lines[id]){lines[id]=document.createElement("p");$("log").append(lines[id]);lines[id].className="msg"+(who.identity===call.localParticipant.identity?" you":"")}
       const name=who.identity===call.localParticipant.identity?"You":"Aria", time=new Date().toLocaleTimeString();
       let text="";
       for await(const chunk of reader){text+=chunk;lines[id].textContent=`${time}  ${name}: ${text}`;$("log").scrollTop=1e9}
@@ -67,4 +106,5 @@ $("start").onclick=async()=>{
   }catch(e){$("error").textContent=e.name==="NotAllowedError"?"Microphone blocked. Allow it in the browser and try again.":"Could not start: "+e.message;
     await room?.disconnect();ended()}
 };
+new MutationObserver(()=>document.body.dataset.state=$("status").textContent).observe($("status"),{childList:true});
 </script>

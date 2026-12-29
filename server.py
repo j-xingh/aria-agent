@@ -7,6 +7,8 @@ from fastapi import FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 from livekit import api
 
+import shop, store
+
 load_dotenv()
 app = FastAPI()
 VOICES = {"simran", "priya", "shreya"}
@@ -15,6 +17,22 @@ VOICES = {"simran", "priya", "shreya"}
 @app.get("/")
 def home():
     return FileResponse("index.html")
+
+
+@app.get("/api/orders")
+def orders():
+    return [{"id": i, "name": o["name"], "phone": o["phone"], "status": shop.status(i)} for i, o in shop.ORDERS.items()]
+
+
+@app.post("/api/reset")
+def reset():
+    store.reset_orders()
+    return {"ok": True}
+
+
+@app.get("/api/calls")
+def calls():
+    return store.list_calls()
 
 
 @app.get("/api/token")
